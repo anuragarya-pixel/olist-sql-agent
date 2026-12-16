@@ -1,0 +1,22 @@
+# Secrets - never commit these
+.env
+.streamlit/secrets.toml
+
+# Dataset and database are downloaded/built automatically (~170 MB)
+data/*
+!data/.gitkeep
+
+# Evaluation progress file (summary.md is committed)
+eval/results.jsonl
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/

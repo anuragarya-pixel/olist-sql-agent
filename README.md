@@ -7,9 +7,9 @@ query it ran. It also generates a **weekly sales and customer-retention report**
 Built on the real [Brazilian E-Commerce Public Dataset by Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
 (~100k orders, 2016–2018, 8 linked tables).
 
-**Live demo:** _add your Streamlit Cloud link here after deploying_
+**Live demo:**  [Launch Olist AI Data Analyst](https://olist-sql-agent-anurag.streamlit.app/)   
 
-**Built with:** Python · LangGraph · LangChain · Groq (Llama 3.3 70B) · SQLite · Streamlit
+**Built with:** Python · LangGraph · LangChain · Groq API · SQLite · Streamlit
 
 ---
 

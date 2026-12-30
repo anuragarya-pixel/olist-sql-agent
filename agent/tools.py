@@ -79,7 +79,7 @@ def make_tools(db_path: Path = config.DB_PATH) -> list:
             )
         note = f"\n(Result capped at {config.MAX_ROWS_FETCHED} rows.)" if truncated else ""
         content = f"{len(rows)} row(s)\n{format_table(columns, rows)}{note}"
-        return content, {"sql": query, "columns": columns, "rows": rows}
+        return content, {"sql": query, "columns": columns, "rows": rows, "truncated": truncated}
 
     @tool(response_format="content_and_artifact")
     def search_reviews(keywords: str, min_score: int = 1, max_score: int = 5, limit: int = 8):

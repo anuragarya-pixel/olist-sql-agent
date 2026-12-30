@@ -12,6 +12,8 @@ from dotenv import load_dotenv
 from langchain_core.messages import AIMessage, HumanMessage
 
 from agent import config
+from agent.charts import answer_chart
+from agent.metrics import DEFINITIONS, SCOPE
 from agent.database import connect_readonly, ensure_database
 from agent.graph import build_agent, get_llm, stream_agent
 from agent.reports import available_weeks, default_week, generate_report
@@ -20,7 +22,10 @@ load_dotenv()
 st.set_page_config(page_title="Olist AI Data Analyst", page_icon="🛒", layout="wide")
 
 EXAMPLES = [
-    "What were the top 5 product categories by revenue in 2018?",
+    "Show monthly revenue in 2017.",
+    "What were the top 10 product categories by revenue in 2018?",
+    "How many distinct orders used each payment method?",
+    "Show the distribution of order values in R$100 bins.",
     "What percentage of delivered orders arrived late, and how did that affect review scores?",
     "How many new customers did we get each month in 2018?",
     "What do customers complain about in 1-star reviews that mention delivery?",
@@ -87,6 +92,14 @@ def show_step(step: dict):
             st.caption(step["content"][:1500])
 
 
+def show_chart(question, steps, message_index):
+    fig = answer_chart(question, steps)
+    if fig is not None:
+        st.plotly_chart(fig, key=f"sql_chart_{message_index}", width="stretch",
+                        config={"displaylogo": False, "scrollZoom": False})
+        st.caption("Based on the final SQL result. Open the agent steps to inspect the data.")
+
+
 DB_PATH = get_database()
 st.session_state.setdefault("messages", [])
 
@@ -98,6 +111,11 @@ with st.sidebar:
         api_key = st.text_input("Groq API key", type="password", help="Free key: https://console.groq.com/keys")
     model = st.selectbox("LLM", config.GROQ_MODELS)
     st.divider()
+    with st.expander("Metric definitions"):
+        st.caption(SCOPE)
+        for name, meaning in DEFINITIONS.items():
+            st.markdown(f"**{name}**")
+            st.write(meaning)
     st.subheader("Try asking")
     for example in EXAMPLES:
         if st.button(example, width="stretch"):
@@ -117,13 +135,15 @@ chat_tab, report_tab = st.tabs(["💬 Ask the data", "📊 Weekly report"])
 
 # ---------- chat ----------
 with chat_tab:
-    for msg in st.session_state.messages:
+    for i, msg in enumerate(st.session_state.messages):
         with st.chat_message(msg["role"]):
             if msg.get("steps"):
                 with st.expander(f"Agent steps ({sum(s['type'] == 'tool_call' for s in msg['steps'])} tool calls)"):
                     for step in msg["steps"]:
                         show_step(step)
             st.markdown(msg["content"])
+            if msg.get("steps") and msg.get("question"):
+                show_chart(msg["question"], msg["steps"], i)
 
     typed = st.chat_input("Ask a question about orders, revenue, customers, deliveries or reviews")
     question = typed or st.session_state.pop("pending", None)
@@ -132,6 +152,7 @@ with chat_tab:
         with st.chat_message("user"):
             st.markdown(question)
         with st.chat_message("assistant"):
+            chart_question = None
             if not api_key:
                 answer, steps = "Please add your Groq API key in the sidebar first.", []
                 st.markdown(answer)
@@ -146,14 +167,18 @@ with chat_tab:
                             else:
                                 steps.append(event)
                                 show_step(event)
+                        chart_question = question
                         n_calls = sum(s["type"] == "tool_call" for s in steps)
                         status.update(label=f"Done: {n_calls} tool call(s)", state="complete", expanded=False)
                     except Exception as err:  # bad key, rate limit, network...
                         answer = f"Sorry, the request failed: `{err}`"
                         status.update(label="Failed", state="error")
                 st.markdown(answer)
+                if chart_question:
+                    show_chart(question, steps, len(st.session_state.messages) + 1)
         st.session_state.messages.append({"role": "user", "content": question})
-        st.session_state.messages.append({"role": "assistant", "content": answer, "steps": steps})
+        st.session_state.messages.append({"role": "assistant", "content": answer, "steps": steps,
+                                          "question": chart_question})
 
 # ---------- weekly report ----------
 with report_tab:
